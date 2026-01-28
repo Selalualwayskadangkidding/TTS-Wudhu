@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TTS Wudhu</title>
+<style>
+  :root{
+    --sky1:#b7dcff;
+    --sky2:#e6f4ff;
+    --blue:#2196f3;
+    --blue2:#0b6bd6;
+    --border:#9aa0a6;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(to bottom, var(--sky1), var(--sky2));
+  }
+  .wrap{
+    width:min(820px, 94vw);
+    background:#fff;
+    border-radius:22px;
+    box-shadow: 0 20px 45px rgba(0,0,0,.18);
+    padding:18px 18px 16px;
+  }
+  h2{
+    margin: 4px 0 12px;
+    text-align:center;
+    color:#143a8a;
+  }
+
+  .gridBox{
+    position:relative;
+    display:flex;
+    justify-content:center;
+    margin: 8px 0 14px;
+  }
+  /* Grid dibuat lebih lebar biar SUNNAH muat */
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(10, 44px);
+    grid-auto-rows: 44px;
+    gap:6px;
+  }
+
+  .cell{
+    position:relative;
+    border:2px solid var(--border);
+    border-radius:7px;
+    background:#fff;
+    user-select:none;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .cell.block{
+    border:none;
+    background:transparent;
+    cursor:default;
+  }
+
+  .cell .char{
+    font-weight:900;
+    font-size:20px;
+    text-transform:uppercase;
+    line-height:1;
+    color:#111827;
+    pointer-events:none;
+  }
+
+  /* angka kecil pojok kiri atas */
+  .cell .num{
+    position:absolute;
+    top:3px;
+    left:4px;
+    font-size:9px;
+    font-weight:800;
+    color:#111827;
+    line-height:1;
+    pointer-events:none;
+  }
+
+  .cell.filled{
+    background: var(--blue);
+    border-color: var(--blue2);
+  }
+  .cell.filled .char{ color:#fff; }
+  .cell.filled .num{ color: rgba(255,255,255,.85); }
+
+  .cell.active{
+    outline: 3px solid rgba(33,150,243,.45);
+    outline-offset: 2px;
+  }
+
+  /* Bubble clue */
+  .bubble{
+    position:absolute;
+    display:none;
+    padding:10px 12px;
+    border-radius:10px;
+    background: var(--blue);
+    color:#fff;
+    font-weight:800;
+    font-size:14px;
+    box-shadow: 0 14px 28px rgba(0,0,0,.18);
+    white-space:nowrap;
+  }
+  .bubble:after{
+    content:"";
+    position:absolute;
+    left:14px;
+    bottom:-8px;
+    width:0;height:0;
+    border-left:8px solid transparent;
+    border-right:8px solid transparent;
+    border-top:8px solid var(--blue);
+  }
+
+  /* Clues */
+  .clues{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:12px;
+    font-size:14px;
+  }
+  .panel{
+    border:1px solid #e5e7eb;
+    border-radius:14px;
+    padding:10px 12px;
+    background:#f8fafc;
+  }
+  .panel b{display:block; margin-bottom:6px}
+  .clueBtn{
+    width:100%;
+    text-align:left;
+    border:none;
+    background:transparent;
+    padding:6px 0;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .clueBtn:hover{ text-decoration:underline; }
+  .clueBtn.active{ color: var(--blue2); font-weight:900; }
+
+  .success{
+    margin-top:12px;
+    display:none;
+    text-align:center;
+    font-weight:900;
+    font-size:18px;
+    color:#166534;
+  }
+  .tip{
+    margin-top:10px;
+    text-align:center;
+    font-size:12px;
+    color:#475569;
+    font-weight:700;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>🧩 TTS  Wudhu</h2>
+
+    <div class="gridBox" id="gridBox">
+      <div class="bubble" id="bubble">...</div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="clues">
+      <div class="panel">
+        <b>Menurun</b>
+        <button class="clueBtn" data-word="1">1. Wudhu harus diawali dengan apa?</button>
+        <button class="clueBtn" data-word="3">3. Niat wudhu harus dilakukan dengan hati yang …</button>
+      </div>
+      <div class="panel">
+        <b>Mendatar</b>
+        <button class="clueBtn" data-word="2">2. Bacaan saat memulai wudhu</button>
+        <button class="clueBtn" data-word="4">4. Digunakan untuk berkumur saat wudhu</button>
+        <button class="clueBtn" data-word="5">5. Gerakan berkumur wudhu termasuk</button>
+      </div>
+    </div>
+
+    <div class="success" id="success">🎉 MasyaAllah! Semua jawaban benar!</div>
+    <div class="tip">Cara main: Klik nomor/kotak → ketik huruf. Backspace untuk hapus.</div>
+  </div>
+
+<script>
+/**
+ * POSISI DISAMAININ KAYAK GAMBAR KE-2
+ * Grid: 10 kolom x 7 baris (0-based)
+ *
+ * BISMILLAH (No 2) mendatar di row 1 col 0..8
+ * NIAT (No 1) menurun mulai row 0 col 1 (nyilang di I huruf ke-2 BISMILLAH)
+ * IKHLAS (No 3) menurun mulai row 1 col 4 (di I kedua BISMILLAH)
+ * MULUT (No 4) mendatar di row 4 col 2..6 (nyilang di L IKHLAS)
+ * SUNNAH (No 5) mendatar mulai row 6 col 4..9 (mulai dari S = huruf terakhir IKHLAS)
+ */
+
+const ROWS = 7, COLS = 10;
+
+const WORDS = {
+  1: { id:1, dir:"D", answer:"NIAT", clue:"Wudhu harus diawali dengan apa?", start:{r:0,c:1} },
+  2: { id:2, dir:"A", answer:"BISMILLAH", clue:"Bacaan saat memulai wudhu", start:{r:1,c:0} },
+  3: { id:3, dir:"D", answer:"IKHLAS", clue:"Niat wudhu harus dilakukan dengan hati yang …", start:{r:1,c:4} },
+  4: { id:4, dir:"A", answer:"MULUT", clue:"Digunakan untuk berkumur saat wudhu", start:{r:4,c:2} },
+  5: { id:5, dir:"A", answer:"SUNNAH", clue:"Gerakan berkumur wudhu termasu", start:{r:6,c:4} },
+};
+
+function wordCells(word){
+  const cells = [];
+  for(let i=0;i<word.answer.length;i++){
+    const r = word.start.r + (word.dir==="D" ? i : 0);
+    const c = word.start.c + (word.dir==="A" ? i : 0);
+    cells.push({r,c});
+  }
+  return cells;
+}
+
+// auto-generate usedCells from WORDS (biar pasti match map)
+const usedCells = new Set();
+for(const k in WORDS){
+  wordCells(WORDS[k]).forEach(p => usedCells.add(`${p.r},${p.c}`));
+}
+
+// map cell -> words include it (for click toggle)
+const cellToWords = new Map();
+for(const k in WORDS){
+  const w = WORDS[k];
+  wordCells(w).forEach((p, idx)=>{
+    const key = `${p.r},${p.c}`;
+    if(!cellToWords.has(key)) cellToWords.set(key, []);
+    cellToWords.get(key).push({wordId:w.id, index:idx});
+  });
+}
+
+const gridEl = document.getElementById("grid");
+const bubble = document.getElementById("bubble");
+const gridBox = document.getElementById("gridBox");
+const successEl = document.getElementById("success");
+
+const cellsEl = new Map();
+const values = new Map();
+
+let activeWordId = 1;
+let activePos = 0;
+
+function startNumberAt(r,c){
+  for(const k in WORDS){
+    const w = WORDS[k];
+    if(w.start.r===r && w.start.c===c) return w.id;
+  }
+  return null;
+}
+
+function setActiveWord(wordId, pos=0){
+  activeWordId = wordId;
+  activePos = pos;
+
+  document.querySelectorAll(".clueBtn").forEach(b=>{
+    b.classList.toggle("active", Number(b.dataset.word)===wordId);
+  });
+
+  highlightActive();
+  updateBubble();
+}
+
+function render(){
+  gridEl.innerHTML = "";
+  cellsEl.clear();
+
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const key = `${r},${c}`;
+      if(!usedCells.has(key)){
+        const d = document.createElement("div");
+        d.className = "cell block";
+        gridEl.appendChild(d);
+        continue;
+      }
+
+      const d = document.createElement("div");
+      d.className = "cell";
+      d.dataset.r = r;
+      d.dataset.c = c;
+
+      const startNum = startNumberAt(r,c);
+      if(startNum){
+        const n = document.createElement("span");
+        n.className = "num";
+        n.textContent = startNum;
+        d.appendChild(n);
+      }
+
+      const chSpan = document.createElement("span");
+      chSpan.className = "char";
+      chSpan.textContent = (values.get(key) || "");
+      d.appendChild(chSpan);
+
+      if(chSpan.textContent) d.classList.add("filled");
+
+      d.addEventListener("click", ()=> onCellClick(r,c));
+
+      gridEl.appendChild(d);
+      cellsEl.set(key, d);
+    }
+  }
+
+  highlightActive();
+  updateBubble();
+  checkWin();
+}
+
+function highlightActive(){
+  document.querySelectorAll(".cell").forEach(el=> el.classList.remove("active"));
+  const w = WORDS[activeWordId];
+  wordCells(w).forEach(p=>{
+    const el = cellsEl.get(`${p.r},${p.c}`);
+    if(el) el.classList.add("active");
+  });
+}
+
+function updateBubble(){
+  const w = WORDS[activeWordId];
+  const cs = wordCells(w);
+  const p = cs[Math.min(activePos, cs.length-1)];
+  const el = cellsEl.get(`${p.r},${p.c}`);
+  if(!el) return;
+
+  bubble.style.display = "block";
+  bubble.textContent = w.clue;
+
+  const rect = el.getBoundingClientRect();
+  const boxRect = gridBox.getBoundingClientRect();
+
+  const x = (rect.left - boxRect.left) + 52;
+  const y = (rect.top - boxRect.top) - 6;
+
+  requestAnimationFrame(()=>{
+    const maxX = boxRect.width - bubble.offsetWidth - 10;
+    bubble.style.left = `${Math.max(8, Math.min(x, maxX))}px`;
+    bubble.style.top  = `${Math.max(0, y)}px`;
+  });
+}
+
+function onCellClick(r,c){
+  const key = `${r},${c}`;
+  const list = cellToWords.get(key) || [];
+  if(list.length===0) return;
+
+  let pick = list[0].wordId;
+
+  // toggle if ambiguous intersection
+  if(list.length>1){
+    const inActive = list.find(x=>x.wordId===activeWordId);
+    if(inActive){
+      const other = list.find(x=>x.wordId!==activeWordId);
+      if(other) pick = other.wordId;
+    }else{
+      const across = list.find(x=>WORDS[x.wordId].dir==="A");
+      if(across) pick = across.wordId;
+    }
+  }
+
+  const entry = list.find(x=>x.wordId===pick);
+  setActiveWord(pick, entry ? entry.index : 0);
+  render();
+}
+
+// type directly into grid (no textfield)
+window.addEventListener("keydown", (e)=>{
+  const k = e.key;
+
+  if(k === "Backspace"){
+    e.preventDefault();
+    backspace();
+    return;
+  }
+  if(/^[a-zA-Z]$/.test(k)){
+    e.preventDefault();
+    typeChar(k.toUpperCase());
+  }
+});
+
+function typeChar(ch){
+  const w = WORDS[activeWordId];
+  const cs = wordCells(w);
+  const p = cs[activePos];
+  if(!p) return;
+
+  values.set(`${p.r},${p.c}`, ch);
+
+  if(activePos < cs.length-1) activePos++;
+  render();
+}
+
+function backspace(){
+  const w = WORDS[activeWordId];
+  const cs = wordCells(w);
+  const p = cs[activePos];
+  const key = p ? `${p.r},${p.c}` : null;
+
+  if(key && values.get(key)){
+    values.delete(key);
+  }else if(activePos>0){
+    activePos--;
+    const p2 = cs[activePos];
+    values.delete(`${p2.r},${p2.c}`);
+  }
+  render();
+}
+
+function getWordTyped(word){
+  return wordCells(word).map(p => (values.get(`${p.r},${p.c}`) || "")).join("");
+}
+
+function checkWin(){
+  for(const k in WORDS){
+    const w = WORDS[k];
+    if(getWordTyped(w) !== w.answer) {
+      successEl.style.display = "none";
+      return;
+    }
+  }
+  successEl.style.display = "block";
+}
+
+// clue click selects word
+document.querySelectorAll(".clueBtn").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    setActiveWord(Number(btn.dataset.word), 0);
+    render();
+  });
+});
+
+// init
+setActiveWord(1,0);
+render();
+</script>
+</body>
+</html>
